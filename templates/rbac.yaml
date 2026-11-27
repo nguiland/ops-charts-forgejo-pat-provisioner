@@ -1,0 +1,63 @@
+# Read only the Forgejo administrator Secret in the release namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "forgejo-pat-provisioner.fullname" . }}-admin-secret
+  namespace: {{ .Values.forgejo.adminSecret.namespace }}
+  labels:
+    {{- include "forgejo-pat-provisioner.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ .Values.forgejo.adminSecret.name | quote }}]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "forgejo-pat-provisioner.fullname" . }}-admin-secret
+  namespace: {{ .Values.forgejo.adminSecret.namespace }}
+  labels:
+    {{- include "forgejo-pat-provisioner.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "forgejo-pat-provisioner.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "forgejo-pat-provisioner.fullname" . }}-admin-secret
+---
+# Kubernetes RBAC cannot restrict create by resourceName. Create is therefore
+# limited to this destination namespace; get/patch are restricted to one Secret.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "forgejo-pat-provisioner.fullname" . }}-output-secret
+  namespace: {{ .Values.patSecret.namespace }}
+  labels:
+    {{- include "forgejo-pat-provisioner.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ .Values.patSecret.name | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "forgejo-pat-provisioner.fullname" . }}-output-secret
+  namespace: {{ .Values.patSecret.namespace }}
+  labels:
+    {{- include "forgejo-pat-provisioner.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "forgejo-pat-provisioner.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "forgejo-pat-provisioner.fullname" . }}-output-secret

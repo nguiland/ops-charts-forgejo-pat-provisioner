@@ -1,0 +1,86 @@
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: code.forgejo.org/forgejo/forgejo
+  tag: 15.0.11-rootless
+  pullPolicy: IfNotPresent
+
+forgejo:
+  url: http://forgejo-http.local:3000
+  configPath: /data/gitea/conf/app.ini
+  adminSecret:
+    name: forgejo-admin
+    namespace: local
+    usernameKey: username
+    passwordKey: password
+
+  storage:
+    claimName: gitea-shared-storage
+    mountPath: /data
+
+organization:
+  name: nguiland
+  visibility: private
+  description: ""
+  team:
+    name: package-publishers
+    permission: write
+    includesAllRepositories: true
+
+account:
+  username: cicd-bot
+  email: cicd-bot@nguiland.org
+  fullName: CI/CD Bot
+
+token:
+  name: package-registry
+  scopes:
+    - write:package
+    - read:user
+
+patSecret:
+  namespace: cicd
+  name: forgejo-package-registry
+  type: kubernetes.io/basic-auth
+  usernameKey: username
+  tokenKey: password
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 300m
+    memory: 256Mi
+
+job:
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  readinessAttempts: 60
+  readinessIntervalSeconds: 5
+
+jq:
+  image:
+    reference: ghcr.io/jqlang/jq@sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486
+    pullPolicy: IfNotPresent
