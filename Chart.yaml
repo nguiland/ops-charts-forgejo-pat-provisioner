@@ -1,6 +1,6 @@
 apiVersion: v2
 name: forgejo-pat-provisioner
-description: Provisions Forgejo personal access tokens and makes them available to Kubernetes workloads through Secrets
+description: Reconciles Forgejo personal access tokens and Kubernetes Secrets on Helm changes and on a schedule
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "15.0.11"

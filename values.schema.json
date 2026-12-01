@@ -3,7 +3,7 @@
   "type": "object",
   "required": [
     "image", "forgejo", "organization", "account", "token",
-    "patSecret", "dockerConfigSecret", "serviceAccount", "job", "jq"
+    "patSecret", "dockerConfigSecret", "serviceAccount", "cronJob", "job", "jq"
   ],
   "properties": {
     "nameOverride": {"type": "string"},
@@ -110,6 +110,15 @@
     "podSecurityContext": {"type": "object"},
     "securityContext": {"type": "object"},
     "resources": {"type": "object"},
+    "cronJob": {
+      "type": "object",
+      "required": ["schedule", "successfulJobsHistoryLimit", "failedJobsHistoryLimit"],
+      "properties": {
+        "schedule": {"type": "string", "minLength": 1},
+        "successfulJobsHistoryLimit": {"type": "integer", "minimum": 0},
+        "failedJobsHistoryLimit": {"type": "integer", "minimum": 0}
+      }
+    },
     "job": {
       "type": "object",
       "required": ["backoffLimit", "activeDeadlineSeconds", "readinessAttempts", "readinessIntervalSeconds"],

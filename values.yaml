@@ -75,6 +75,11 @@ resources:
     cpu: 300m
     memory: 256Mi
 
+cronJob:
+  schedule: "*/5 * * * *"
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+
 job:
   backoffLimit: 3
   activeDeadlineSeconds: 900
