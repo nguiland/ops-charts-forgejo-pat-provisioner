@@ -21,6 +21,6 @@ forgejo::load_admin_credentials
 forgejo::ensure_organization
 forgejo::ensure_account
 forgejo::ensure_team_and_membership
-kubernetes::ensure_output_secret
+kubernetes::ensure_output_secrets
 
 logger::log "Forgejo pat-provisioner completed successfully"

@@ -80,7 +80,7 @@ kubernetes::ensure_docker_config_secret() {
   unset docker_auth docker_config_secret_body
 }
 
-kubernetes::ensure_output_secret() {
+kubernetes::ensure_pat_secret() {
   logger::log "Checking destination Secret '${PAT_SECRET_NAMESPACE}/${PAT_SECRET_NAME}'"
   secret_exists=false
   existing_username=""
@@ -154,8 +154,16 @@ kubernetes::ensure_output_secret() {
       logger::error "Failed to create destination Secret (HTTP ${HTTP_STATUS})"
   fi
 
-  kubernetes::ensure_docker_config_secret "$ACCOUNT_USERNAME" "$token"
-
+  logger::log "PAT Secret synchronized successfully"
+  printf '%s' "$token"
   unset token existing_token secret_body token_b64 username_b64
+}
+
+kubernetes::ensure_output_secrets() {
+  pat_token=$(kubernetes::ensure_pat_secret)
+  [ -n "$pat_token" ] ||
+    logger::error "PAT Secret reconciliation returned an empty token"
+  kubernetes::ensure_docker_config_secret "$ACCOUNT_USERNAME" "$pat_token"
+  unset pat_token
   logger::log "PAT and Forgejo Docker credential Secrets synchronized successfully"
 }
