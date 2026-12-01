@@ -49,17 +49,17 @@ forgejo::validate_token() {
   rm -f "$credentials_file"
 
   [ "$curl_status" -eq 0 ] ||
-    logger::error "Could not validate the existing Forgejo access token"
+    logger::error "Could not validate the Forgejo access token"
 
   HTTP_BODY=$(cat "$HTTP_RESPONSE_FILE")
 
   case "$HTTP_STATUS" in
     200)
       token_username=$(printf '%s' "$HTTP_BODY" | jq -er '.login') ||
-        logger::error "Could not identify the owner of the existing Forgejo access token"
+        logger::error "Could not identify the owner of the Forgejo access token"
 
       [ "$token_username" = "$ACCOUNT_USERNAME" ] ||
-        logger::error "Existing Forgejo access token belongs to a different account"
+        logger::error "Forgejo access token belongs to a different account"
 
       return 0
       ;;
@@ -67,7 +67,7 @@ forgejo::validate_token() {
       return 1
       ;;
     *)
-      logger::error "Could not validate the existing Forgejo access token (HTTP ${HTTP_STATUS})"
+      logger::error "Could not validate the Forgejo access token (HTTP ${HTTP_STATUS})"
       ;;
   esac
 }
@@ -239,6 +239,8 @@ forgejo::generate_token() {
   ) || logger::error "Failed to generate Forgejo access token (CLI error; details withheld)"
 
   [ -n "$token" ] || logger::error "Forgejo generated an empty access token"
+  forgejo::validate_token "$token" ||
+    logger::error "Newly generated Forgejo access token was rejected"
   printf '%s' "$token"
 }
 
