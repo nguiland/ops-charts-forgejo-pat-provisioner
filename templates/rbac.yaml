@@ -29,7 +29,8 @@ roleRef:
   name: {{ include "forgejo-pat-provisioner.fullname" . }}-admin-secret
 ---
 # Kubernetes RBAC cannot restrict create by resourceName. Create is therefore
-# limited to this destination namespace; get/patch are restricted to one Secret.
+# limited to this destination namespace; get/patch are restricted to the PAT
+# Secret and the generated Docker config Secret.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -43,7 +44,9 @@ rules:
     verbs: ["create"]
   - apiGroups: [""]
     resources: ["secrets"]
-    resourceNames: [{{ .Values.patSecret.name | quote }}]
+    resourceNames:
+      - {{ .Values.patSecret.name | quote }}
+      - {{ .Values.dockerConfigSecret.name | quote }}
     verbs: ["get", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

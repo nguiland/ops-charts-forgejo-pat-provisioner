@@ -26,6 +26,10 @@ validation::require_configuration() {
   validation::require_value "${PAT_SECRET_TYPE:-}" PAT_SECRET_TYPE
   validation::require_value "${PAT_SECRET_USERNAME_KEY:-}" PAT_SECRET_USERNAME_KEY
   validation::require_value "${PAT_SECRET_TOKEN_KEY:-}" PAT_SECRET_TOKEN_KEY
+  validation::require_value "${DOCKER_CONFIG_SECRET_NAME:-}" DOCKER_CONFIG_SECRET_NAME
+  validation::require_value "${DOCKER_REGISTRY_HOST:-}" DOCKER_REGISTRY_HOST
+  [ "$PAT_SECRET_NAME" != "$DOCKER_CONFIG_SECRET_NAME" ] ||
+    logger::error "PAT_SECRET_NAME and DOCKER_CONFIG_SECRET_NAME must be different"
   validation::require_value "${READINESS_ATTEMPTS:-}" READINESS_ATTEMPTS
   validation::require_value "${READINESS_INTERVAL_SECONDS:-}" READINESS_INTERVAL_SECONDS
   validation::require_value "${KUBERNETES_NAMESPACE:-}" KUBERNETES_NAMESPACE

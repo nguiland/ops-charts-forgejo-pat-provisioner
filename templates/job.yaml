@@ -74,6 +74,10 @@ spec:
               value: {{ .Values.patSecret.usernameKey | quote }}
             - name: PAT_SECRET_TOKEN_KEY
               value: {{ .Values.patSecret.tokenKey | quote }}
+            - name: DOCKER_CONFIG_SECRET_NAME
+              value: {{ .Values.dockerConfigSecret.name | quote }}
+            - name: DOCKER_REGISTRY_HOST
+              value: {{ .Values.dockerConfigSecret.registryHost | quote }}
             - name: READINESS_ATTEMPTS
               value: {{ .Values.job.readinessAttempts | quote }}
             - name: READINESS_INTERVAL_SECONDS

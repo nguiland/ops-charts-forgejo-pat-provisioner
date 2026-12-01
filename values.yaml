@@ -46,6 +46,10 @@ patSecret:
   usernameKey: username
   tokenKey: password
 
+dockerConfigSecret:
+  name: forgejo-docker-config
+  registryHost: forgejo-http.local:3000
+
 serviceAccount:
   create: true
   automount: true

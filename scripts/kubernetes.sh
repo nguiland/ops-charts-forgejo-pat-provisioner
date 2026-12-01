@@ -41,6 +41,45 @@ kubernetes::get_secret() {
   return 1
 }
 
+kubernetes::ensure_docker_config_secret() {
+  docker_auth=$(printf '%s' "${1}:${2}" | base64 | tr -d '\n')
+  docker_config_secret_body=$(jq -n \
+    --arg name "$DOCKER_CONFIG_SECRET_NAME" \
+    --arg registry "$DOCKER_REGISTRY_HOST" \
+    --arg auth "$docker_auth" \
+    '({auths:{($registry):{auth:$auth}}} | tojson | @base64) as $config | {
+      apiVersion:"v1",
+      kind:"Secret",
+      metadata:{name:$name},
+      type:"kubernetes.io/dockerconfigjson",
+      data:{".dockerconfigjson":$config}
+    }')
+
+  logger::log "Synchronizing Forgejo Docker credentials in Secret '${PAT_SECRET_NAMESPACE}/${DOCKER_CONFIG_SECRET_NAME}'"
+  if kubernetes::get_secret "$PAT_SECRET_NAMESPACE" "$DOCKER_CONFIG_SECRET_NAME"; then
+    kubernetes::send_request PATCH \
+      "${KUBE_API}/api/v1/namespaces/${PAT_SECRET_NAMESPACE}/secrets/${DOCKER_CONFIG_SECRET_NAME}" \
+      "$docker_config_secret_body" "application/merge-patch+json"
+    [ "$HTTP_STATUS" = "200" ] ||
+      logger::error "Could not update Forgejo Docker credentials Secret (HTTP ${HTTP_STATUS})"
+  elif [ "$HTTP_STATUS" = "404" ]; then
+    kubernetes::send_request POST \
+      "${KUBE_API}/api/v1/namespaces/${PAT_SECRET_NAMESPACE}/secrets" \
+      "$docker_config_secret_body"
+    if [ "$HTTP_STATUS" = "409" ]; then
+      kubernetes::send_request PATCH \
+        "${KUBE_API}/api/v1/namespaces/${PAT_SECRET_NAMESPACE}/secrets/${DOCKER_CONFIG_SECRET_NAME}" \
+        "$docker_config_secret_body" "application/merge-patch+json"
+    fi
+    [ "$HTTP_STATUS" = "201" ] || [ "$HTTP_STATUS" = "200" ] ||
+      logger::error "Could not create Forgejo Docker credentials Secret (HTTP ${HTTP_STATUS})"
+  else
+    logger::error "Could not read Forgejo Docker credentials Secret (HTTP ${HTTP_STATUS})"
+  fi
+
+  unset docker_auth docker_config_secret_body
+}
+
 kubernetes::ensure_output_secret() {
   logger::log "Checking destination Secret '${PAT_SECRET_NAMESPACE}/${PAT_SECRET_NAME}'"
   secret_exists=false
@@ -115,6 +154,8 @@ kubernetes::ensure_output_secret() {
       logger::error "Failed to create destination Secret (HTTP ${HTTP_STATUS})"
   fi
 
+  kubernetes::ensure_docker_config_secret "$ACCOUNT_USERNAME" "$token"
+
   unset token existing_token secret_body token_b64 username_b64
-  logger::log "Destination Secret synchronized successfully"
+  logger::log "PAT and Forgejo Docker credential Secrets synchronized successfully"
 }

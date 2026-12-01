@@ -3,6 +3,7 @@ Forgejo account provisioner has been installed.
 The post-install/post-upgrade Job provisions:
 - the configured Forgejo organization and write team,
 - the CI/CD account and package-registry PAT,
-- the configured Kubernetes Secret.
+- the configured Kubernetes Secret,
+- a Docker config Secret for publishing to Forgejo.
 
 The account.email value must be configured before installation.
