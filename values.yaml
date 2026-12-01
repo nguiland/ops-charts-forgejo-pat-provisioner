@@ -7,11 +7,9 @@ image:
   pullPolicy: IfNotPresent
 
 forgejo:
-  url: http://forgejo-http.local:3000
   configPath: /data/gitea/conf/app.ini
   adminSecret:
     name: forgejo-admin
-    namespace: local
     usernameKey: username
     passwordKey: password
 
@@ -48,7 +46,6 @@ patSecret:
 
 dockerConfigSecret:
   name: forgejo-docker-config
-  registryHost: forgejo-http.local:3000
 
 serviceAccount:
   create: true
