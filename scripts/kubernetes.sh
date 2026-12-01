@@ -85,6 +85,7 @@ kubernetes::ensure_pat_secret() {
   secret_exists=false
   existing_username=""
   existing_token=""
+  existing_scopes=""
 
   if kubernetes::get_secret "$PAT_SECRET_NAMESPACE" "$PAT_SECRET_NAME"; then
     secret_exists=true
@@ -92,6 +93,8 @@ kubernetes::ensure_pat_secret() {
       jq -r --arg key "$PAT_SECRET_USERNAME_KEY" '.data[$key] // "" | @base64d')
     existing_token=$(printf '%s' "$KUBE_SECRET_JSON" |
       jq -r --arg key "$PAT_SECRET_TOKEN_KEY" '.data[$key] // "" | @base64d')
+    existing_scopes=$(printf '%s' "$KUBE_SECRET_JSON" |
+      jq -r '.metadata.annotations["forgejo.nguiland.org/token-scopes"] // ""')
 
     if [ -n "$existing_token" ] && [ "$existing_username" != "$ACCOUNT_USERNAME" ]; then
       logger::error "Destination Secret contains a token but does not identify the configured account; refusing to reuse or overwrite it"
@@ -105,8 +108,14 @@ kubernetes::ensure_pat_secret() {
 
   if [ -n "$existing_token" ]; then
     if forgejo::validate_token "$existing_token"; then
-      token=$existing_token
-      logger::log "Reusing the existing token from the destination Secret"
+      if [ "$existing_scopes" = "$TOKEN_SCOPES" ]; then
+        token=$existing_token
+        logger::log "Reusing the existing token from the destination Secret"
+      else
+        logger::log "Existing token scopes are missing or differ from configuration; replacing the token"
+        forgejo::revoke_token "$TOKEN_NAME"
+        token=$(forgejo::generate_token)
+      fi
     else
       logger::log "Existing token is invalid; replacing it"
       forgejo::revoke_token "$TOKEN_NAME"
@@ -122,6 +131,7 @@ kubernetes::ensure_pat_secret() {
   secret_body=$(jq -n \
     --arg name "$PAT_SECRET_NAME" \
     --arg type "$PAT_SECRET_TYPE" \
+    --arg scopes "$TOKEN_SCOPES" \
     --arg username_key "$PAT_SECRET_USERNAME_KEY" \
     --arg token_key "$PAT_SECRET_TOKEN_KEY" \
     --arg username "$username_b64" \
@@ -129,7 +139,10 @@ kubernetes::ensure_pat_secret() {
     '{
       apiVersion:"v1",
       kind:"Secret",
-      metadata:{name:$name},
+      metadata:{
+        name:$name,
+        annotations:{"forgejo.nguiland.org/token-scopes":$scopes}
+      },
       type:$type,
       data:{($username_key):$username, ($token_key):$token}
     }')
