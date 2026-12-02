@@ -80,62 +80,61 @@ kubernetes::ensure_docker_config_secret() {
   unset docker_auth docker_config_secret_body
 }
 
-kubernetes::ensure_pat_secret() {
-  logger::log "Checking destination Secret '${PAT_SECRET_NAMESPACE}/${PAT_SECRET_NAME}'"
-  secret_exists=false
-  existing_username=""
-  existing_token=""
-  existing_scopes=""
+kubernetes::load_pat_secret() {
+  pat_secret_exists=false
+  pat_secret_existing_username=""
+  existing_pat=""
+  pat_secret_existing_scopes=""
 
   if kubernetes::get_secret "$PAT_SECRET_NAMESPACE" "$PAT_SECRET_NAME"; then
-    secret_exists=true
-    existing_username=$(printf '%s' "$KUBE_SECRET_JSON" |
+    pat_secret_exists=true
+    pat_secret_existing_username=$(printf '%s' "$KUBE_SECRET_JSON" |
       jq -r --arg key "$PAT_SECRET_USERNAME_KEY" '.data[$key] // "" | @base64d')
-    existing_token=$(printf '%s' "$KUBE_SECRET_JSON" |
+    existing_pat=$(printf '%s' "$KUBE_SECRET_JSON" |
       jq -r --arg key "$PAT_SECRET_TOKEN_KEY" '.data[$key] // "" | @base64d')
-    existing_scopes=$(printf '%s' "$KUBE_SECRET_JSON" |
+    pat_secret_existing_scopes=$(printf '%s' "$KUBE_SECRET_JSON" |
       jq -r '.metadata.annotations["forgejo.nguiland.org/token-scopes"] // ""')
-
-    if [ -n "$existing_token" ] && [ "$existing_username" != "$ACCOUNT_USERNAME" ]; then
-      logger::error "Destination Secret contains a token but does not identify the configured account; refusing to reuse or overwrite it"
-    fi
-    if [ -n "$existing_username" ] && [ "$existing_username" != "$ACCOUNT_USERNAME" ]; then
-      logger::error "Destination Secret already belongs to a different username; refusing to overwrite it"
-    fi
   elif [ "$HTTP_STATUS" != "404" ]; then
     logger::error "Could not read destination Secret (HTTP ${HTTP_STATUS})"
   fi
 
-  if [ -n "$existing_token" ]; then
-    if forgejo::validate_token "$existing_token"; then
-      if [ "$existing_scopes" = "$TOKEN_SCOPES" ]; then
-        token=$existing_token
+  if [ -n "$existing_pat" ] && [ "$pat_secret_existing_username" != "$ACCOUNT_USERNAME" ]; then
+    logger::error "Destination Secret contains a token but does not identify the configured account; refusing to reuse or overwrite it"
+  fi
+  if [ -n "$pat_secret_existing_username" ] && [ "$pat_secret_existing_username" != "$ACCOUNT_USERNAME" ]; then
+    logger::error "Destination Secret already belongs to a different username; refusing to overwrite it"
+  fi
+}
+
+kubernetes::resolve_pat() {
+  if [ -n "${1:-}" ]; then
+    if forgejo::validate_token "$1"; then
+      if [ "${2:-}" = "$TOKEN_SCOPES" ]; then
         logger::log "Reusing the existing token from the destination Secret"
-      else
-        logger::log "Existing token scopes are missing or differ from configuration; replacing the token"
-        forgejo::revoke_token "$TOKEN_NAME"
-        token=$(forgejo::generate_token)
+        printf '%s' "$1"
+        return
       fi
+      logger::log "Existing token scopes are missing or differ from configuration; replacing the token"
     else
       logger::log "Existing token is invalid; replacing it"
-      forgejo::revoke_token "$TOKEN_NAME"
-      token=$(forgejo::generate_token)
     fi
-  else
-    forgejo::revoke_token "$TOKEN_NAME"
-    token=$(forgejo::generate_token)
   fi
 
+  forgejo::revoke_token "$TOKEN_NAME"
+  forgejo::generate_token
+}
+
+kubernetes::write_pat_secret() {
   username_b64=$(printf '%s' "$ACCOUNT_USERNAME" | base64 | tr -d '\n')
-  token_b64=$(printf '%s' "$token" | base64 | tr -d '\n')
-  secret_body=$(jq -n \
+  pat_b64=$(printf '%s' "$1" | base64 | tr -d '\n')
+  pat_secret_body=$(jq -n \
     --arg name "$PAT_SECRET_NAME" \
     --arg type "$PAT_SECRET_TYPE" \
     --arg scopes "$TOKEN_SCOPES" \
     --arg username_key "$PAT_SECRET_USERNAME_KEY" \
     --arg token_key "$PAT_SECRET_TOKEN_KEY" \
     --arg username "$username_b64" \
-    --arg token "$token_b64" \
+    --arg token "$pat_b64" \
     '{
       apiVersion:"v1",
       kind:"Secret",
@@ -147,36 +146,45 @@ kubernetes::ensure_pat_secret() {
       data:{($username_key):$username, ($token_key):$token}
     }')
 
-  if [ "$secret_exists" = true ]; then
+  if [ "$2" = true ]; then
     kubernetes::send_request PATCH \
       "${KUBE_API}/api/v1/namespaces/${PAT_SECRET_NAMESPACE}/secrets/${PAT_SECRET_NAME}" \
-      "$secret_body" "application/merge-patch+json"
+      "$pat_secret_body" "application/merge-patch+json"
     [ "$HTTP_STATUS" = "200" ] ||
       logger::error "Failed to update destination Secret (HTTP ${HTTP_STATUS})"
   else
     kubernetes::send_request POST \
       "${KUBE_API}/api/v1/namespaces/${PAT_SECRET_NAMESPACE}/secrets" \
-      "$secret_body"
+      "$pat_secret_body"
     if [ "$HTTP_STATUS" = "409" ]; then
       # Handle a concurrent create by patching only the configured Secret.
       kubernetes::send_request PATCH \
         "${KUBE_API}/api/v1/namespaces/${PAT_SECRET_NAMESPACE}/secrets/${PAT_SECRET_NAME}" \
-        "$secret_body" "application/merge-patch+json"
+        "$pat_secret_body" "application/merge-patch+json"
     fi
     [ "$HTTP_STATUS" = "201" ] || [ "$HTTP_STATUS" = "200" ] ||
       logger::error "Failed to create destination Secret (HTTP ${HTTP_STATUS})"
   fi
 
+  unset pat_secret_body pat_b64 username_b64
+}
+
+kubernetes::ensure_pat_secret() {
+  logger::log "Checking destination Secret '${PAT_SECRET_NAMESPACE}/${PAT_SECRET_NAME}'"
+  kubernetes::load_pat_secret
+  pat=$(kubernetes::resolve_pat "$existing_pat" "$pat_secret_existing_scopes")
+  kubernetes::write_pat_secret "$pat" "$pat_secret_exists"
+
   logger::log "PAT Secret synchronized successfully"
-  printf '%s' "$token"
-  unset token existing_token secret_body token_b64 username_b64
+  printf '%s' "$pat"
+  unset pat existing_pat
 }
 
 kubernetes::ensure_output_secrets() {
-  pat_token=$(kubernetes::ensure_pat_secret)
-  [ -n "$pat_token" ] ||
+  pat=$(kubernetes::ensure_pat_secret)
+  [ -n "$pat" ] ||
     logger::error "PAT Secret reconciliation returned an empty token"
-  kubernetes::ensure_docker_config_secret "$ACCOUNT_USERNAME" "$pat_token"
-  unset pat_token
+  kubernetes::ensure_docker_config_secret "$ACCOUNT_USERNAME" "$pat"
+  unset pat
   logger::log "PAT and Forgejo Docker credential Secrets synchronized successfully"
 }
