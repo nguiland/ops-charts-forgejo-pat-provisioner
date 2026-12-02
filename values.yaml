@@ -18,34 +18,34 @@ forgejo:
     mountPath: /data
 
 organization:
-  name: nguiland
+  name: platform
   visibility: private
   description: ""
   team:
-    name: package-publishers
+    name: bootstrap-publishers
     permission: write
     includesAllRepositories: true
 
 account:
-  username: cicd-bot
-  email: cicd-bot@nguiland.org
-  fullName: CI/CD Bot
+  username: platform-bootstrap-bot
+  email: platform-bootstrap-bot@registry.invalid
+  fullName: Platform Bootstrap Bot
 
 token:
-  name: package-registry
+  name: bootstrap-package-registry
   scopes:
     - write:package
     - read:user
 
 patSecret:
-  namespace: cicd
-  name: forgejo-package-registry
+  namespace: platform
+  name: bootstrap-package-registry
   type: kubernetes.io/basic-auth
   usernameKey: username
   tokenKey: password
 
 dockerConfigSecret:
-  name: forgejo-docker-config
+  name: bootstrap-docker-config
 
 serviceAccount:
   create: true
