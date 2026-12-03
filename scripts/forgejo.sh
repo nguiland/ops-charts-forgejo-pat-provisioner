@@ -144,10 +144,21 @@ forgejo::ensure_organization() {
 forgejo::ensure_account() {
   url="${FORGEJO_URL}/api/v1/users/${ACCOUNT_USERNAME}"
   forgejo::send_request GET "$url"
+  account_marker="managed-by=forgejo-registry-provisioner;namespace=${REGISTRY_NAMESPACE}"
 
   case "$HTTP_STATUS" in
     200)
-      logger::log "Forgejo account '${ACCOUNT_USERNAME}' already exists"
+      existing_marker=$(printf '%s' "$HTTP_BODY" | jq -r '.description // ""')
+      [ "$existing_marker" = "$account_marker" ] ||
+        logger::error "Forgejo account '${ACCOUNT_USERNAME}' exists but is not marked as managed for namespace '${REGISTRY_NAMESPACE}'; refusing to adopt it"
+      account_is_admin=$(printf '%s' "$HTTP_BODY" | jq -r '.is_admin // false')
+      account_is_active=$(printf '%s' "$HTTP_BODY" | jq -r '.active // false')
+      account_is_restricted=$(printf '%s' "$HTTP_BODY" | jq -r '.restricted // false')
+      [ "$account_is_admin" = "false" ] &&
+        [ "$account_is_active" = "true" ] &&
+        [ "$account_is_restricted" = "false" ] ||
+        logger::error "Managed Forgejo account '${ACCOUNT_USERNAME}' must be active, unrestricted, and non-administrator"
+      logger::log "Forgejo account '${ACCOUNT_USERNAME}' is already marked for registry-provisioner management"
       ;;
     404)
       logger::log "Creating Forgejo account '${ACCOUNT_USERNAME}'"
@@ -162,6 +173,11 @@ forgejo::ensure_account() {
         > "${WORK_DIR}/account-create-output" \
         2> "${WORK_DIR}/account-create-error" ||
         logger::error "Failed to create Forgejo account '${ACCOUNT_USERNAME}' (CLI error; details withheld)"
+      body=$(jq -n --arg description "$account_marker" '{description:$description}')
+      forgejo::send_request PATCH \
+        "${FORGEJO_URL}/api/v1/admin/users/${ACCOUNT_USERNAME}" "$body"
+      [ "$HTTP_STATUS" = "200" ] ||
+        logger::error "Failed to mark Forgejo account '${ACCOUNT_USERNAME}' for registry-provisioner management (HTTP ${HTTP_STATUS})"
       logger::log "Forgejo account '${ACCOUNT_USERNAME}' created"
       ;;
     *)
@@ -179,26 +195,29 @@ forgejo::ensure_team_and_membership() {
   team_id=$(printf '%s' "$HTTP_BODY" |
     jq -er --arg name "$ORGANIZATION_TEAM_NAME" '.[] | select(.name == $name) | .id' |
     head -n 1 || true)
+  team_marker="managed-by=forgejo-registry-provisioner;namespace=${REGISTRY_NAMESPACE};purpose=package-publishers"
 
   team_body=$(jq -n \
     --arg name "$ORGANIZATION_TEAM_NAME" \
+    --arg description "$team_marker" \
     --arg permission "$ORGANIZATION_TEAM_PERMISSION" \
-    --argjson all_repos "$ORGANIZATION_TEAM_ALL_REPOSITORIES" \
     '{
       name: $name,
+      description: $description,
       permission: $permission,
-      includes_all_repositories: $all_repos,
+      includes_all_repositories: false,
+      can_create_org_repo: false,
       units_map: {
-        "repo.code": "write",
-        "repo.issues": "write",
-        "repo.ext_issues": "write",
-        "repo.wiki": "write",
-        "repo.ext_wiki": "write",
-        "repo.pulls": "write",
-        "repo.releases": "write",
-        "repo.projects": "write",
-        "repo.packages": "write",
-        "repo.actions": "write"
+        "repo.code": "none",
+        "repo.issues": "none",
+        "repo.ext_issues": "none",
+        "repo.wiki": "none",
+        "repo.ext_wiki": "none",
+        "repo.pulls": "none",
+        "repo.releases": "none",
+        "repo.projects": "none",
+        "repo.packages": $permission,
+        "repo.actions": "none"
       }
     }')
 
@@ -210,12 +229,16 @@ forgejo::ensure_team_and_membership() {
       logger::error "Forgejo did not return an ID for team '${ORGANIZATION_TEAM_NAME}'"
     logger::log "Created organization team '${ORGANIZATION_TEAM_NAME}'"
   else
-    # Reconcile the managed team's permission and repository coverage.
-    forgejo::send_request PATCH "${FORGEJO_URL}/api/v1/teams/${team_id}" "$team_body"
-    [ "$HTTP_STATUS" = "200" ] ||
-      logger::error "Could not reconcile organization team '${ORGANIZATION_TEAM_NAME}' (HTTP ${HTTP_STATUS})"
-    logger::log "Organization team '${ORGANIZATION_TEAM_NAME}' already exists"
+    existing_team_marker=$(printf '%s' "$HTTP_BODY" |
+      jq -r --arg id "$team_id" '.[] | select((.id | tostring) == $id) | .description // ""')
+    [ "$existing_team_marker" = "$team_marker" ] ||
+      logger::error "Organization team '${ORGANIZATION_TEAM_NAME}' exists but is not marked for registry-provisioner management; refusing to adopt it"
   fi
+
+  forgejo::send_request PATCH "${FORGEJO_URL}/api/v1/teams/${team_id}" "$team_body"
+  [ "$HTTP_STATUS" = "200" ] ||
+    logger::error "Could not reconcile organization team '${ORGANIZATION_TEAM_NAME}' (HTTP ${HTTP_STATUS})"
+  logger::log "Organization team '${ORGANIZATION_TEAM_NAME}' is reconciled for package-only publishing"
 
   forgejo::send_request PUT "${FORGEJO_URL}/api/v1/teams/${team_id}/members/${ACCOUNT_USERNAME}"
   case "$HTTP_STATUS" in

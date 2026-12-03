@@ -2,5 +2,5 @@ apiVersion: v2
 name: forgejo-pat-provisioner
 description: Reconciles Forgejo personal access tokens and Kubernetes Secrets on Helm changes and on a schedule
 type: application
-version: 0.1.2
+version: 0.1.3
 appVersion: "15.0.11"

@@ -17,6 +17,11 @@ validation::require_configuration() {
   validation::require_value "${ORGANIZATION_VISIBILITY:-}" ORGANIZATION_VISIBILITY
   validation::require_value "${ORGANIZATION_TEAM_NAME:-}" ORGANIZATION_TEAM_NAME
   validation::require_value "${ORGANIZATION_TEAM_PERMISSION:-}" ORGANIZATION_TEAM_PERMISSION
+  [ "$ORGANIZATION_TEAM_PERMISSION" = "write" ] ||
+    logger::error "ORGANIZATION_TEAM_PERMISSION must be 'write' to match the registry provisioner"
+  [ "${ORGANIZATION_TEAM_ALL_REPOSITORIES:-}" = "false" ] ||
+    logger::error "ORGANIZATION_TEAM_ALL_REPOSITORIES must be false to match the registry provisioner"
+  validation::require_value "${REGISTRY_NAMESPACE:-}" REGISTRY_NAMESPACE
   validation::require_value "${ACCOUNT_USERNAME:-}" ACCOUNT_USERNAME
   validation::require_value "${ACCOUNT_EMAIL:-}" ACCOUNT_EMAIL
   validation::require_value "${TOKEN_NAME:-}" TOKEN_NAME
@@ -26,6 +31,7 @@ validation::require_configuration() {
   validation::require_value "${PAT_SECRET_TYPE:-}" PAT_SECRET_TYPE
   validation::require_value "${PAT_SECRET_USERNAME_KEY:-}" PAT_SECRET_USERNAME_KEY
   validation::require_value "${PAT_SECRET_TOKEN_KEY:-}" PAT_SECRET_TOKEN_KEY
+  validation::require_value "${DOCKER_CONFIG_SECRET_NAMESPACE:-}" DOCKER_CONFIG_SECRET_NAMESPACE
   validation::require_value "${DOCKER_CONFIG_SECRET_NAME:-}" DOCKER_CONFIG_SECRET_NAME
   validation::require_value "${DOCKER_REGISTRY_HOST:-}" DOCKER_REGISTRY_HOST
   [ "$PAT_SECRET_NAME" != "$DOCKER_CONFIG_SECRET_NAME" ] ||

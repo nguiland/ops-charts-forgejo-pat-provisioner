@@ -3,7 +3,8 @@
   "type": "object",
   "required": [
     "image", "forgejo", "organization", "account", "token",
-    "patSecret", "dockerConfigSecret", "serviceAccount", "cronJob", "job", "jq"
+    "registryProvisioner", "patSecret", "dockerConfigSecret", "serviceAccount",
+    "cronJob", "job", "jq"
   ],
   "properties": {
     "nameOverride": {"type": "string"},
@@ -61,6 +62,13 @@
         }
       }
     },
+    "registryProvisioner": {
+      "type": "object",
+      "required": ["namespace"],
+      "properties": {
+        "namespace": {"type": "string", "minLength": 1}
+      }
+    },
     "account": {
       "type": "object",
       "required": ["username", "email", "fullName"],
@@ -93,6 +101,7 @@
       "type": "object",
       "required": ["name", "registryHost"],
       "properties": {
+        "namespace": {"type": "string"},
         "name": {"type": "string", "minLength": 1},
         "registryHost": {"type": "string", "minLength": 1}
       }

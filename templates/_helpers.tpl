@@ -35,6 +35,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
+{{- define "forgejo-pat-provisioner.dockerConfigSecretNamespace" -}}
+{{- default .Values.patSecret.namespace .Values.dockerConfigSecret.namespace -}}
+{{- end -}}
+
 {{- define "forgejo-pat-provisioner.image" -}}
 {{- printf "%s:%s" .Values.image.repository .Values.image.tag -}}
 {{- end -}}
@@ -79,6 +83,8 @@ containers:
         value: {{ .Values.organization.team.permission | quote }}
       - name: ORGANIZATION_TEAM_ALL_REPOSITORIES
         value: {{ .Values.organization.team.includesAllRepositories | toJson | quote }}
+      - name: REGISTRY_NAMESPACE
+        value: {{ .Values.registryProvisioner.namespace | quote }}
       - name: ACCOUNT_USERNAME
         value: {{ .Values.account.username | quote }}
       - name: ACCOUNT_EMAIL
@@ -101,6 +107,8 @@ containers:
         value: {{ .Values.patSecret.tokenKey | quote }}
       - name: DOCKER_CONFIG_SECRET_NAME
         value: {{ .Values.dockerConfigSecret.name | quote }}
+      - name: DOCKER_CONFIG_SECRET_NAMESPACE
+        value: {{ include "forgejo-pat-provisioner.dockerConfigSecretNamespace" . | quote }}
       - name: DOCKER_REGISTRY_HOST
         value: {{ .Values.dockerConfigSecret.registryHost | quote }}
       - name: READINESS_ATTEMPTS

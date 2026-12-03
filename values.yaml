@@ -22,14 +22,18 @@ organization:
   visibility: private
   description: ""
   team:
-    name: bootstrap-publishers
+    name: package-publishers
     permission: write
-    includesAllRepositories: true
+    includesAllRepositories: false
+
+registryProvisioner:
+  # Must match the namespace of the controller-owned ForgejoRegistryCredentials.
+  namespace: platform
 
 account:
-  username: platform-bootstrap-bot
-  email: platform-bootstrap-bot@registry.invalid
-  fullName: Platform Bootstrap Bot
+  username: platform-bot
+  email: platform-bot@registry.invalid
+  fullName: Platform Bot
 
 token:
   name: bootstrap-package-registry
@@ -45,7 +49,10 @@ patSecret:
   tokenKey: password
 
 dockerConfigSecret:
-  name: bootstrap-docker-config
+  # Set to the namespace where workloads using this pull Secret are installed.
+  # Defaults to patSecret.namespace when empty.
+  namespace: ""
+  name: forgejo-docker-config
 
 serviceAccount:
   create: true

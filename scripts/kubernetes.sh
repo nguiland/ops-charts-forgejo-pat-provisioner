@@ -55,20 +55,20 @@ kubernetes::ensure_docker_config_secret() {
       data:{".dockerconfigjson":$config}
     }')
 
-  logger::log "Synchronizing Forgejo Docker credentials in Secret '${PAT_SECRET_NAMESPACE}/${DOCKER_CONFIG_SECRET_NAME}'"
-  if kubernetes::get_secret "$PAT_SECRET_NAMESPACE" "$DOCKER_CONFIG_SECRET_NAME"; then
+  logger::log "Synchronizing Forgejo Docker credentials in Secret '${DOCKER_CONFIG_SECRET_NAMESPACE}/${DOCKER_CONFIG_SECRET_NAME}'"
+  if kubernetes::get_secret "$DOCKER_CONFIG_SECRET_NAMESPACE" "$DOCKER_CONFIG_SECRET_NAME"; then
     kubernetes::send_request PATCH \
-      "${KUBE_API}/api/v1/namespaces/${PAT_SECRET_NAMESPACE}/secrets/${DOCKER_CONFIG_SECRET_NAME}" \
+      "${KUBE_API}/api/v1/namespaces/${DOCKER_CONFIG_SECRET_NAMESPACE}/secrets/${DOCKER_CONFIG_SECRET_NAME}" \
       "$docker_config_secret_body" "application/merge-patch+json"
     [ "$HTTP_STATUS" = "200" ] ||
       logger::error "Could not update Forgejo Docker credentials Secret (HTTP ${HTTP_STATUS})"
   elif [ "$HTTP_STATUS" = "404" ]; then
     kubernetes::send_request POST \
-      "${KUBE_API}/api/v1/namespaces/${PAT_SECRET_NAMESPACE}/secrets" \
+      "${KUBE_API}/api/v1/namespaces/${DOCKER_CONFIG_SECRET_NAMESPACE}/secrets" \
       "$docker_config_secret_body"
     if [ "$HTTP_STATUS" = "409" ]; then
       kubernetes::send_request PATCH \
-        "${KUBE_API}/api/v1/namespaces/${PAT_SECRET_NAMESPACE}/secrets/${DOCKER_CONFIG_SECRET_NAME}" \
+        "${KUBE_API}/api/v1/namespaces/${DOCKER_CONFIG_SECRET_NAMESPACE}/secrets/${DOCKER_CONFIG_SECRET_NAME}" \
         "$docker_config_secret_body" "application/merge-patch+json"
     fi
     [ "$HTTP_STATUS" = "201" ] || [ "$HTTP_STATUS" = "200" ] ||
