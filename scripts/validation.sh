@@ -31,7 +31,7 @@ validation::require_configuration() {
   validation::require_value "${PAT_SECRET_TYPE:-}" PAT_SECRET_TYPE
   validation::require_value "${PAT_SECRET_USERNAME_KEY:-}" PAT_SECRET_USERNAME_KEY
   validation::require_value "${PAT_SECRET_TOKEN_KEY:-}" PAT_SECRET_TOKEN_KEY
-  validation::require_value "${DOCKER_CONFIG_SECRET_NAMESPACE:-}" DOCKER_CONFIG_SECRET_NAMESPACE
+  validation::require_value "${DOCKER_CONFIG_SECRET_NAMESPACES:-}" DOCKER_CONFIG_SECRET_NAMESPACES
   validation::require_value "${DOCKER_CONFIG_SECRET_NAME:-}" DOCKER_CONFIG_SECRET_NAME
   validation::require_value "${DOCKER_REGISTRY_HOST:-}" DOCKER_REGISTRY_HOST
   [ "$PAT_SECRET_NAME" != "$DOCKER_CONFIG_SECRET_NAME" ] ||

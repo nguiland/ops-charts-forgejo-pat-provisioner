@@ -102,6 +102,11 @@
       "required": ["name", "registryHost"],
       "properties": {
         "namespace": {"type": "string"},
+        "additionalNamespaces": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "uniqueItems": true
+        },
         "name": {"type": "string", "minLength": 1},
         "registryHost": {"type": "string", "minLength": 1}
       }

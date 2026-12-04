@@ -49,9 +49,11 @@ patSecret:
   tokenKey: password
 
 dockerConfigSecret:
-  # Set to the namespace where workloads using this pull Secret are installed.
+  # Set to the primary namespace where workloads using this pull Secret are installed.
   # Defaults to patSecret.namespace when empty.
   namespace: ""
+  # Optional extra namespaces that also receive the Docker pull Secret (e.g., Flux's environment namespace).
+  additionalNamespaces: []
   name: forgejo-docker-config
 
 serviceAccount:

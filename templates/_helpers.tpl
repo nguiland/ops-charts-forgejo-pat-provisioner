@@ -35,8 +35,18 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
-{{- define "forgejo-pat-provisioner.dockerConfigSecretNamespace" -}}
-{{- default .Values.patSecret.namespace .Values.dockerConfigSecret.namespace -}}
+{{- define "forgejo-pat-provisioner.dockerConfigSecretNamespaces" -}}
+{{- $primary := default .Values.patSecret.namespace .Values.dockerConfigSecret.namespace -}}
+{{- $seen := dict -}}
+{{- $namespaces := list -}}
+{{- range (concat (list $primary) (.Values.dockerConfigSecret.additionalNamespaces | default list)) -}}
+{{- $ns := trim . -}}
+{{- if and $ns (not (hasKey $seen $ns)) -}}
+{{- $_ := set $seen $ns true -}}
+{{- $namespaces = append $namespaces $ns -}}
+{{- end -}}
+{{- end -}}
+{{- join "," $namespaces -}}
 {{- end -}}
 
 {{- define "forgejo-pat-provisioner.image" -}}
@@ -107,8 +117,8 @@ containers:
         value: {{ .Values.patSecret.tokenKey | quote }}
       - name: DOCKER_CONFIG_SECRET_NAME
         value: {{ .Values.dockerConfigSecret.name | quote }}
-      - name: DOCKER_CONFIG_SECRET_NAMESPACE
-        value: {{ include "forgejo-pat-provisioner.dockerConfigSecretNamespace" . | quote }}
+      - name: DOCKER_CONFIG_SECRET_NAMESPACES
+        value: {{ include "forgejo-pat-provisioner.dockerConfigSecretNamespaces" . | quote }}
       - name: DOCKER_REGISTRY_HOST
         value: {{ .Values.dockerConfigSecret.registryHost | quote }}
       - name: READINESS_ATTEMPTS
